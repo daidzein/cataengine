@@ -1,6 +1,7 @@
 ENGINE_SCHEMA_VERSION <- "1.0"
 KNOWN_ANALYSES <- c("contingency", "cochran_q", "pairwise", "chisq", "ca", "pca", "ideal")
-IMPLEMENTED_ANALYSES <- c("contingency", "cochran_q", "chisq")
+IMPLEMENTED_ANALYSES <- KNOWN_ANALYSES
+KNOWN_PAIRWISE_METHODS <- c("sheskin", "mcnemar")
 
 # Structured error with a machine-readable code. The CLI writes it to error.json.
 cata_error <- function(code, message, check = code) {
@@ -15,6 +16,7 @@ default_settings <- function() {
     schema_version = ENGINE_SCHEMA_VERSION,
     alpha = 0.05,
     correction = "bonferroni",
+    pairwise_method = "sheskin",
     analyses = KNOWN_ANALYSES,
     ideal_product_name = "Ideal",
     exclude_ideal_from_q = TRUE
@@ -40,6 +42,12 @@ validate_settings <- function(settings = list()) {
     stop(cata_error("INVALID_CORRECTION", sprintf(
       "correction must be one of: %s.",
       paste(stats::p.adjust.methods, collapse = ", ")), "settings"))
+  }
+  if (!is.character(s$pairwise_method) || length(s$pairwise_method) != 1 ||
+      !(s$pairwise_method %in% KNOWN_PAIRWISE_METHODS)) {
+    stop(cata_error("INVALID_PAIRWISE_METHOD", sprintf(
+      "pairwise_method must be one of: %s.",
+      paste(KNOWN_PAIRWISE_METHODS, collapse = ", ")), "settings"))
   }
   s$analyses <- unique(as.character(unlist(s$analyses)))
   unknown <- setdiff(s$analyses, KNOWN_ANALYSES)

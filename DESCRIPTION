@@ -1,11 +1,14 @@
 Package: cataengine
 Type: Package
 Title: CATA Sensory Analysis Engine
-Version: 0.1.0
+Version: 1.0.0
 Description: Statistical back end for check-all-that-apply (CATA) sensory
-    analysis. Validates input, runs the analyses, returns structured results.
+    analysis. Validates input, runs the analyses (contingency table, Cochran's Q,
+    pairwise comparisons with letter groupings, chi-square, correspondence analysis,
+    PCA, ideal difference), and writes structured results and an Excel report.
 License: GPL (>= 3)
 Encoding: UTF-8
-Imports: DescTools, stats, utils
-Suggests: jsonlite, testthat (>= 3.0.0)
+Imports: coin, FactoMineR, multcompView, openxlsx, stats, utils
+Suggests: DescTools, jsonlite, testthat (>= 3.0.0)
 Config/testthat/edition: 3
+

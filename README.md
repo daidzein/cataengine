@@ -1,65 +1,44 @@
-# cataengine
+# cataengine — CATA Sensory Analysis Tool (v1.0.0)
 
-`cataengine` is a project combining an R package backend (`R/`, `inst/`, `DESCRIPTION`, `NAMESPACE`), a `frontend/` layer, automated `tests/`, and `validation/` workflows.
+Windows desktop application for Check-All-That-Apply (CATA) sensory analysis.
+All statistics run in R using peer-reviewed CRAN packages; the Python/pywebview front-end only handles Excel/CSV reshaping and interactive Plotly.js charts.
 
-## Repository Structure
+## Included v1 Analyses
+1. **Contingency table** (attribute × product citation counts)
+2. **Cochran's Q test** per attribute (`DescTools::CochranQTest` when installed, or `coin::symmetry_test`)
+3. **Pairwise comparisons & letter groupings** — Sheskin critical difference procedure (matches XLSTAT) or exact pairwise McNemar tests, with `multcompView::multcompLetters`
+4. **Chi-square test of independence** (`stats::chisq.test`, `correct = FALSE`)
+5. **Correspondence Analysis (CA)** (`FactoMineR::CA`) with interactive biplot
+6. **Principal Component Analysis (PCA)** (`FactoMineR::PCA`) on citation proportions with interactive biplot
+7. **Ideal difference analysis** (proportion differences, exact paired McNemar tests, and Euclidean profile distances)
+8. **Excel report (`out/report.xlsx`)** and CSV tables (`out/tables/*.csv`) via `openxlsx`
 
-```text
-cataengine/
-├── R/           # R source files and core engine functions
-├── frontend/    # Frontend application and user interface files
-├── inst/        # Installed resources, templates, or supporting assets
-├── tests/       # Automated tests for package functionality
-├── validation/  # Validation scripts, benchmarks, or verification checks
-├── DESCRIPTION  # R package metadata, version, author, and dependencies
-├── NAMESPACE    # Exported functions and imported namespaces
-└── .gitignore   # Git ignore rules
+## Setup on Windows 11
+
+### 1. Install required R packages (R console)
+```r
+install.packages(c("coin", "FactoMineR", "multcompView", "openxlsx", "jsonlite", "testthat", "devtools"))
 ```
 
-## Getting Started
-
-### Prerequisites
-
-- **R** (with `devtools` or `pkgload` recommended for local package development)
-- **Node.js / npm** (if building or running the `frontend/` application)
-
-### R Package Setup
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/daidzein/cataengine.git
-   cd cataengine
-   ```
-2. Install R dependencies listed in `DESCRIPTION` and load or install the package:
-   ```r
-   # From the repository root in R
-   if (!requireNamespace("devtools", quietly = TRUE)) install.packages("devtools")
-   devtools::install_deps(dependencies = TRUE)
-   devtools::load_all()
-   ```
-
-### Frontend Setup
-
-If `frontend/` contains a web or UI project, install its dependencies and start the development server from that directory:
-
-```bash
-cd frontend
-npm install
-npm run dev
+### 2. Install `cataengine` and run tests (R console, inside the repo folder)
+```r
+devtools::load_all()
+devtools::test()
+devtools::install()
 ```
 
-## Testing and Validation
+### 3. Install Python dependencies (Terminal)
+```powershell
+python -m pip install pywebview openpyxl
+```
+(`frontend/plotly.min.js` is already bundled inside `frontend/`.)
 
-- **Package Tests (`tests/`)**: Run the test suite in R:
-  ```r
-  devtools::test()
-  ```
-- **Validation (`validation/`)**: Run any validation scripts or checks in `validation/` to verify outputs and behavior against expected results.
+### 4. Launch the desktop app (Terminal)
+```powershell
+python frontend/app.py
+```
 
-## Contributing
-
-Contributions, issues, and feature requests are welcome. Please open an issue or submit a pull request on [GitHub](https://github.com/daidzein/cataengine).
-
-## License
-
-Check `DESCRIPTION` or add a `LICENSE` file to specify the distribution terms for this repository.
+## CLI Usage (Terminal)
+```powershell
+& "C:\Program Files\R\R-4.6.2\bin\Rscript.exe" inst/run.R --input validation/data_long.csv --settings validation/settings.json --out out
+```

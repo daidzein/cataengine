@@ -4,93 +4,399 @@
 <meta charset="utf-8">
 <title>CATA Analysis</title>
 <style>
-  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; color: #222; }
-  h1 { font-size: 22px; margin: 0 0 16px; }
-  h2 { font-size: 16px; margin: 24px 0 8px; }
-  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
-  button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  * { box-sizing: border-box; }
+  body { font-family: Segoe UI, Arial, sans-serif; margin: 24px; color: #222; background: #fafafa; }
+  h1 { font-size: 22px; margin: 0 0 14px; color: #16324f; }
+  h2 { font-size: 16px; margin: 26px 0 8px; color: #16324f; border-bottom: 1px solid #e0e4ea; padding-bottom: 4px; }
+  h3 { font-size: 14px; margin: 16px 0 6px; color: #334; }
+  .card { background: #fff; border: 1px solid #dfe3e8; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  .bar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .settings-grid { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; padding: 10px 12px; background: #f4f7fa; border-radius: 6px; margin-bottom: 10px; font-size: 13px; }
+  .settings-grid label { display: flex; align-items: center; gap: 6px; }
+  button { padding: 8px 14px; font-size: 14px; cursor: pointer; border-radius: 5px; border: 1px solid #bbb; background: #fff; }
+  button.primary { background: #1f4e78; color: #fff; border-color: #1f4e78; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #163959; }
   button:disabled { cursor: not-allowed; opacity: 0.5; }
-  select { padding: 6px; font-size: 14px; }
+  select, input[type="text"], input[type="number"] { padding: 5px 8px; font-size: 13px; border: 1px solid #c5cbd3; border-radius: 4px; }
+  input[type="number"] { width: 72px; }
+  input[type="text"] { width: 110px; }
   #file { color: #555; font-size: 14px; }
   #status { margin: 8px 0; font-size: 14px; }
   .error { background: #fdecea; border: 1px solid #f5c2c0; color: #8a1f17; padding: 10px 12px; border-radius: 6px; }
   .warn { background: #fff8e1; border: 1px solid #f0dc9b; color: #6b5200; padding: 8px 12px; border-radius: 6px; margin: 4px 0; font-size: 13px; }
-  table { border-collapse: collapse; font-size: 13px; }
-  th, td { border: 1px solid #ccc; padding: 4px 8px; text-align: right; }
+  table { border-collapse: collapse; font-size: 13px; background: #fff; }
+  th, td { border: 1px solid #d0d7de; padding: 5px 9px; text-align: right; white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
-  th { background: #f3f3f3; }
+  th { background: #f0f4f8; font-weight: 600; }
   .sig { background: #e8f5e9; font-weight: 600; }
   .scroll { overflow-x: auto; max-width: 100%; }
-  .small { color: #666; font-size: 12px; }
+  .small { color: #666; font-size: 12px; margin-top: 6px; }
   .hidden { display: none; }
+  .plot-box { width: 100%; height: 520px; background: #fff; border: 1px solid #e2e6ec; border-radius: 6px; }
+  .chart-controls { display: flex; gap: 16px; align-items: center; margin: 8px 0; flex-wrap: wrap; font-size: 13px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0 12px; border-bottom: 2px solid #dfe3e8; padding-bottom: 6px; }
+  .tab-btn { padding: 7px 14px; font-size: 13px; border: 1px solid #d0d7de; background: #f6f8fa; border-radius: 6px 6px 0 0; cursor: pointer; }
+  .tab-btn.active { background: #1f4e78; color: #fff; border-color: #1f4e78; font-weight: 600; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
 </style>
+<script src="plotly.min.js"></script>
 </head>
 <body>
-<h1>CATA Analysis</h1>
-<div class="bar">
-  <button id="pick">Choose data file…</button>
-  <span id="file">No file chosen</span>
+<h1>CATA Sensory Analysis</h1>
+
+<div class="card">
+  <div class="bar">
+    <button id="pick">Choose data file…</button>
+    <span id="file">No file chosen</span>
+  </div>
+  <div class="bar hidden" id="sheetRow">
+    <label for="sheet">Sheet:</label>
+    <select id="sheet"></select>
+  </div>
+
+  <div class="settings-grid">
+    <label>Alpha:
+      <input type="number" id="alpha" value="0.05" min="0.001" max="0.25" step="0.01">
+    </label>
+    <label>Pairwise method:
+      <select id="pairwiseMethod">
+        <option value="sheskin" selected>Sheskin (XLSTAT)</option>
+        <option value="mcnemar">McNemar (exact)</option>
+      </select>
+    </label>
+    <label>Correction:
+      <select id="correction">
+        <option value="bonferroni" selected>bonferroni</option>
+        <option value="holm">holm</option>
+        <option value="BH">BH (FDR)</option>
+        <option value="hochberg">hochberg</option>
+        <option value="none">none</option>
+      </select>
+    </label>
+    <label>Ideal product:
+      <input type="text" id="idealName" value="Ideal">
+    </label>
+    <label><input type="checkbox" id="runIdeal" checked> Run Ideal analysis</label>
+    <label><input type="checkbox" id="excludeIdeal" checked> Exclude Ideal from Q &amp; Pairwise</label>
+  </div>
+
+  <div class="bar">
+    <button id="run" class="primary" disabled>Run analysis</button>
+    <button id="openReport" class="hidden">Open Excel report</button>
+    <button id="openFolder" class="hidden">Open output folder</button>
+  </div>
+  <p class="small">Excel (.xlsx) or CSV. Layout: column 1 = panelist, column 2 = product, then one 0/1 column per attribute (or long format: panelist, product, attribute, checked).</p>
 </div>
-<div class="bar hidden" id="sheetRow">
-  <label for="sheet">Sheet:</label>
-  <select id="sheet"></select>
-</div>
-<div class="bar">
-  <button id="run" disabled>Run analysis</button>
-</div>
-<p class="small">Excel (.xlsx) or CSV. Layout: column 1 = panelist, column 2 = product, then one 0/1 column per attribute.</p>
+
 <div id="status"></div>
 <div id="output"></div>
 
 <script>
 let chosen = null;
+let lastOutDir = null;
+let lastReportXlsx = null;
+let lastDoc = null;
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtP(p) {
   if (p === null || p === undefined) return 'n/a';
-  return p < 0.0001 ? p.toExponential(2) : p.toFixed(4);
+  return p < 0.0001 ? Number(p).toExponential(2) : Number(p).toFixed(4);
 }
 function fmtNum(x, d) {
   return (x === null || x === undefined) ? 'n/a' : Number(x).toFixed(d);
 }
 
+// ---- Charts: draw only numbers returned by R; zero statistics computed here ----
+const AXIS_BASE = {
+  showgrid: false,          // grid lines off by default
+  gridcolor: '#dddddd',
+  zeroline: true,           // x = 0 / y = 0 lines on by default
+  zerolinecolor: '#000000',
+  zerolinewidth: 1,
+  showline: false,          // no frame around the plot
+  mirror: false,
+  ticks: ''                 // no tick marks
+};
+
+const PLOT_CONFIG = (filename) => ({
+  responsive: true,
+  displaylogo: false,
+  toImageButtonOptions: { format: 'png', filename: filename, scale: 2 }
+});
+
+function wireLineCheckboxes(plotId, gridId, zeroId) {
+  const apply = () => {
+    const grid = document.getElementById(gridId).checked;
+    const zero = document.getElementById(zeroId).checked;
+    Plotly.relayout(plotId, {
+      'xaxis.showgrid': grid, 'yaxis.showgrid': grid,
+      'xaxis.zeroline': zero, 'yaxis.zeroline': zero
+    });
+  };
+  document.getElementById(gridId).addEventListener('change', apply);
+  document.getElementById(zeroId).addEventListener('change', apply);
+}
+
+function drawCitationChart(c) {
+  const div = document.getElementById('chartCitations');
+  if (typeof Plotly === 'undefined') {
+    div.textContent = 'Chart library not found. Copy plotly.min.js into the frontend folder.';
+    return;
+  }
+  const traces = c.cols.map((product, j) => ({
+    type: 'bar',
+    name: product,
+    x: c.rows,
+    y: c.values.map(row => row[j])
+  }));
+  const layout = {
+    barmode: 'group',
+    margin: { t: 24, r: 20, b: 130, l: 60 },
+    xaxis: Object.assign({}, AXIS_BASE, { tickangle: -40 }),
+    yaxis: Object.assign({}, AXIS_BASE, { title: { text: 'Number of citations' }, rangemode: 'tozero' }),
+    legend: { orientation: 'h', y: 1.1 },
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff'
+  };
+  Plotly.newPlot(div, traces, layout, PLOT_CONFIG('cata_citations'));
+  wireLineCheckboxes('chartCitations', 'citGrid', 'citZero');
+}
+
+function drawCABiplot(ca) {
+  const div = document.getElementById('chartCA');
+  if (typeof Plotly === 'undefined') return;
+  const eigs = ca.eigenvalues || [];
+  const f1Pct = eigs[0] ? eigs[0].variance_pct.toFixed(2) : '';
+  const f2Pct = eigs[1] ? eigs[1].variance_pct.toFixed(2) : '';
+  const hasF2 = ca.products.length > 0 && ca.products[0].F2 !== undefined;
+
+  const prodTrace = {
+    type: 'scatter',
+    mode: 'markers+text',
+    name: 'Products',
+    x: ca.products.map(p => p.F1),
+    y: ca.products.map(p => hasF2 ? p.F2 : 0),
+    text: ca.products.map(p => p.name),
+    textposition: 'top center',
+    marker: { size: 11, color: '#1f4e78', symbol: 'circle' },
+    textfont: { size: 12, color: '#1f4e78', family: 'Segoe UI, Arial, sans-serif' }
+  };
+  const attrTrace = {
+    type: 'scatter',
+    mode: 'markers+text',
+    name: 'Attributes',
+    x: ca.attributes.map(a => a.F1),
+    y: ca.attributes.map(a => hasF2 ? a.F2 : 0),
+    text: ca.attributes.map(a => a.name),
+    textposition: 'bottom center',
+    marker: { size: 8, color: '#c0392b', symbol: 'triangle-up' },
+    textfont: { size: 11, color: '#7f1d1d', family: 'Segoe UI, Arial, sans-serif' }
+  };
+
+  const layout = {
+    margin: { t: 28, r: 30, b: 60, l: 65 },
+    xaxis: Object.assign({}, AXIS_BASE, { title: { text: 'F1 (' + f1Pct + '%)' } }),
+    yaxis: Object.assign({}, AXIS_BASE, { title: { text: hasF2 ? 'F2 (' + f2Pct + '%)' : 'F2' } }),
+    legend: { orientation: 'h', y: 1.08 },
+    hovermode: 'closest',
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff'
+  };
+  Plotly.newPlot(div, [prodTrace, attrTrace], layout, PLOT_CONFIG('cata_ca_biplot'));
+  wireLineCheckboxes('chartCA', 'caGrid', 'caZero');
+}
+
+function drawPCABiplot(pca) {
+  const div = document.getElementById('chartPCA');
+  if (typeof Plotly === 'undefined') return;
+  const eigs = pca.eigenvalues || [];
+  const pc1Pct = eigs[0] ? eigs[0].variance_pct.toFixed(2) : '';
+  const pc2Pct = eigs[1] ? eigs[1].variance_pct.toFixed(2) : '';
+  const hasPC2 = pca.products.length > 0 && pca.products[0].PC2 !== undefined;
+
+  // Visual arrow segments from (0,0) to attribute loadings (coordinates straight from R)
+  const arrowX = [];
+  const arrowY = [];
+  pca.attributes.forEach(a => {
+    arrowX.push(0, a.PC1, null);
+    arrowY.push(0, hasPC2 ? a.PC2 : 0, null);
+  });
+
+  const vectorLines = {
+    type: 'scatter',
+    mode: 'lines',
+    name: 'Attribute vectors',
+    x: arrowX,
+    y: arrowY,
+    line: { color: 'rgba(192,57,43,0.45)', width: 1.5 },
+    hoverinfo: 'skip'
+  };
+  const attrTips = {
+    type: 'scatter',
+    mode: 'markers+text',
+    name: 'Attributes (loadings)',
+    x: pca.attributes.map(a => a.PC1),
+    y: pca.attributes.map(a => hasPC2 ? a.PC2 : 0),
+    text: pca.attributes.map(a => a.name),
+    textposition: 'top center',
+    marker: { size: 7, color: '#c0392b', symbol: 'diamond' },
+    textfont: { size: 11, color: '#7f1d1d' }
+  };
+  const prodTrace = {
+    type: 'scatter',
+    mode: 'markers+text',
+    name: 'Products',
+    x: pca.products.map(p => p.PC1),
+    y: pca.products.map(p => hasPC2 ? p.PC2 : 0),
+    text: pca.products.map(p => p.name),
+    textposition: 'bottom center',
+    marker: { size: 11, color: '#1f4e78', symbol: 'circle' },
+    textfont: { size: 12, color: '#1f4e78' }
+  };
+
+  const layout = {
+    margin: { t: 28, r: 30, b: 60, l: 65 },
+    xaxis: Object.assign({}, AXIS_BASE, { title: { text: 'PC1 (' + pc1Pct + '%)' } }),
+    yaxis: Object.assign({}, AXIS_BASE, { title: { text: hasPC2 ? 'PC2 (' + pc2Pct + '%)' : 'PC2' } }),
+    legend: { orientation: 'h', y: 1.08 },
+    hovermode: 'closest',
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff'
+  };
+  Plotly.newPlot(div, [vectorLines, attrTips, prodTrace], layout, PLOT_CONFIG('cata_pca_biplot'));
+  wireLineCheckboxes('chartPCA', 'pcaGrid', 'pcaZero');
+}
+
+function drawIdealChart(ideal, productName) {
+  const div = document.getElementById('chartIdeal');
+  if (typeof Plotly === 'undefined') return;
+  const rows = ideal.differences.filter(d => d.product === productName);
+  const labels = rows.map(r => r.attribute + (r.significant ? ' *' : ''));
+  const diffs = rows.map(r => r.diff);
+  const colors = rows.map(r => r.diff >= 0 ? '#1f4e78' : '#c0392b');
+
+  const trace = {
+    type: 'bar',
+    orientation: 'h',
+    x: diffs,
+    y: labels,
+    marker: { color: colors },
+    hovertemplate: '%{y}<br>Diff (Product - Ideal): %{x:.3f}<extra></extra>'
+  };
+  const layout = {
+    margin: { t: 24, r: 30, b: 55, l: 160 },
+    xaxis: Object.assign({}, AXIS_BASE, {
+      title: { text: 'Proportion difference (Product − ' + ideal.ideal_product + ')' },
+      range: [-1, 1]
+    }),
+    yaxis: Object.assign({}, AXIS_BASE, { autorange: 'reversed' }),
+    paper_bgcolor: '#ffffff',
+    plot_bgcolor: '#ffffff'
+  };
+  Plotly.newPlot(div, [trace], layout, PLOT_CONFIG('cata_ideal_diff_' + productName));
+}
+
+function setupTabs() {
+  const buttons = document.querySelectorAll('.tab-btn');
+  const panels = document.querySelectorAll('.tab-panel');
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      buttons.forEach(b => b.classList.remove('active'));
+      panels.forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      const panel = document.getElementById(btn.dataset.tab);
+      if (panel) {
+        panel.classList.add('active');
+        panel.querySelectorAll('.plot-box').forEach(el => {
+          if (typeof Plotly !== 'undefined' && el.data) Plotly.Plots.resize(el);
+        });
+      }
+    });
+  });
+}
+
 function renderResults(doc) {
+  lastDoc = doc;
   const alpha = (doc.provenance && doc.provenance.settings && doc.provenance.settings.alpha) || 0.05;
   const v = doc.validation;
+  const r = doc.results || {};
   let html = '';
 
-  html += '<p>' + v.n_panelists + ' panelists, ' + v.n_products + ' products, ' + v.n_attributes + ' attributes.</p>';
-
+  html += '<div class="card"><p style="margin:0"><b>Dataset:</b> ' +
+    v.n_panelists + ' panelists, ' + v.n_products + ' products, ' + v.n_attributes + ' attributes.</p>';
   (doc.warnings || []).forEach(w => {
     html += '<div class="warn"><b>' + esc(w.code) + ':</b> ' + esc(w.message) + '</div>';
   });
+  html += '</div>';
 
-  const r = doc.results || {};
+  // Tab navigation
+  const tabs = [];
+  if (r.cochran_q || r.pairwise || r.chisq) tabs.push({ id: 'tab-tests', label: "Cochran's Q & Pairwise" });
+  if (r.contingency) tabs.push({ id: 'tab-citations', label: 'Citations & Bar Chart' });
+  if (r.ca && r.ca.computed) tabs.push({ id: 'tab-ca', label: 'CA Biplot' });
+  if (r.pca && r.pca.computed) tabs.push({ id: 'tab-pca', label: 'PCA Biplot' });
+  if (r.ideal && r.ideal.computed) tabs.push({ id: 'tab-ideal', label: 'Ideal Difference' });
 
-  if (r.cochran_q) {
-    html += '<h2>Cochran\'s Q test (per attribute)</h2>';
-    html += '<table><tr><th>Attribute</th><th>Q</th><th>p-value</th><th>Significant at ' + alpha + '</th></tr>';
-    r.cochran_q.forEach(row => {
-      const sig = row.p_value !== null && row.p_value !== undefined && row.p_value < alpha;
-      html += '<tr class="' + (sig ? 'sig' : '') + '"><td>' + esc(row.attribute) + '</td><td>' + fmtNum(row.q, 3) +
-              '</td><td>' + fmtP(row.p_value) + '</td><td>' + (sig ? 'yes' : '') + '</td></tr>';
-    });
-    html += '</table><p class="small">The ideal product is not included in this test. p-values are not corrected across attributes.</p>';
-  }
+  html += '<div class="tabs">';
+  tabs.forEach((t, idx) => {
+    html += '<button class="tab-btn' + (idx === 0 ? ' active' : '') + '" data-tab="' + t.id + '">' + esc(t.label) + '</button>';
+  });
+  html += '</div>';
 
-  if (r.chisq) {
-    html += '<h2>Chi-square test of independence</h2>';
-    if (r.chisq.computed) {
-      html += '<p>Chi-square = ' + fmtNum(r.chisq.statistic, 3) + ', df = ' + r.chisq.df + ', p = ' + fmtP(r.chisq.p_value) + '</p>';
-    } else {
-      html += '<p>Not computed: ' + esc(r.chisq.note) + '</p>';
+  // Tab 1: Tests
+  if (r.cochran_q || r.pairwise || r.chisq) {
+    html += '<div id="tab-tests" class="tab-panel card' + (tabs[0].id === 'tab-tests' ? ' active' : '') + '">';
+    if (r.cochran_q) {
+      html += "<h2>Cochran's Q test (per attribute)</h2><div class='scroll'><table><tr><th>Attribute</th><th>Q</th><th>df</th><th>p-value</th><th>Significant at " + alpha + "</th></tr>";
+      r.cochran_q.forEach(row => {
+        const sig = row.p_value !== null && row.p_value !== undefined && row.p_value < alpha;
+        html += '<tr class="' + (sig ? 'sig' : '') + '"><td>' + esc(row.attribute) + '</td><td>' + fmtNum(row.q, 3) +
+                '</td><td>' + fmtNum(row.df, 0) + '</td><td>' + fmtP(row.p_value) + '</td><td>' + (sig ? 'yes' : '') + '</td></tr>';
+      });
+      html += '</table></div><p class="small">Raw p-values (not corrected across attributes).</p>';
     }
+
+    if (r.pairwise && r.pairwise.computed) {
+      const pw = r.pairwise;
+      html += '<h2>Pairwise comparisons &amp; letter groupings</h2><div class="scroll"><table><tr><th>Attribute</th>';
+      pw.products.forEach(p => { html += '<th>' + esc(p) + '</th>'; });
+      html += '<th>Crit. Diff</th></tr>';
+      pw.table.forEach(row => {
+        html += '<tr><td>' + esc(row.attribute) + '</td>';
+        row.proportions.forEach((prop, i) => {
+          html += '<td>' + fmtNum(prop, 3) + ' (' + esc(row.letters[i]) + ')</td>';
+        });
+        html += '<td>' + fmtNum(row.critical_difference, 3) + '</td></tr>';
+      });
+      html += '</table></div><p class="small">' + esc(pw.method_citation) + '</p>';
+    }
+
+    if (r.chisq) {
+      html += '<h2>Chi-square test of independence</h2>';
+      if (r.chisq.computed) {
+        html += '<p>Chi-square = ' + fmtNum(r.chisq.statistic, 3) + ', df = ' + r.chisq.df + ', p = ' + fmtP(r.chisq.p_value) + '</p>';
+        html += '<p class="small">' + esc(r.chisq.note) + '</p>';
+      } else {
+        html += '<p>Not computed: ' + esc(r.chisq.note) + '</p>';
+      }
+    }
+    html += '</div>';
   }
 
+  // Tab 2: Citations & Bar Chart
   if (r.contingency) {
     const c = r.contingency;
+    html += '<div id="tab-citations" class="tab-panel card' + (tabs[0].id === 'tab-citations' ? ' active' : '') + '">';
+    html += '<h2>Citation bar chart</h2>' +
+      '<div class="chart-controls">' +
+      '<label><input type="checkbox" id="citGrid"> Show grid lines</label>' +
+      '<label><input type="checkbox" id="citZero" checked> Show zero lines</label>' +
+      '</div><div id="chartCitations" class="plot-box"></div>' +
+      '<p class="small">Click a product in the legend to hide or show it. Camera icon saves a PNG.</p>';
+
     html += '<h2>Citation counts</h2><div class="scroll"><table><tr><th>Attribute</th>';
     c.cols.forEach(p => { html += '<th>' + esc(p) + '</th>'; });
     html += '</tr>';
@@ -99,10 +405,85 @@ function renderResults(doc) {
       c.values[i].forEach(n => { html += '<td>' + n + '</td>'; });
       html += '</tr>';
     });
+    html += '</table></div></div>';
+  }
+
+  // Tab 3: CA Biplot
+  if (r.ca && r.ca.computed) {
+    html += '<div id="tab-ca" class="tab-panel card">';
+    html += '<h2>Correspondence Analysis (CA) biplot</h2>' +
+      '<div class="chart-controls">' +
+      '<label><input type="checkbox" id="caGrid"> Show grid lines</label>' +
+      '<label><input type="checkbox" id="caZero" checked> Show zero lines</label>' +
+      '</div><div id="chartCA" class="plot-box"></div>';
+    html += '<h3>Eigenvalues &amp; explained inertia</h3><div class="scroll"><table><tr><th>Axis</th><th>Eigenvalue</th><th>Inertia %</th><th>Cumulative %</th></tr>';
+    r.ca.eigenvalues.forEach(e => {
+      html += '<tr><td>' + esc(e.axis) + '</td><td>' + fmtNum(e.eigenvalue, 6) + '</td><td>' +
+              fmtNum(e.variance_pct, 2) + '%</td><td>' + fmtNum(e.cumulative_pct, 2) + '%</td></tr>';
+    });
+    html += '</table></div></div>';
+  }
+
+  // Tab 4: PCA Biplot
+  if (r.pca && r.pca.computed) {
+    html += '<div id="tab-pca" class="tab-panel card">';
+    html += '<h2>PCA biplot (citation proportions)</h2>' +
+      '<div class="chart-controls">' +
+      '<label><input type="checkbox" id="pcaGrid"> Show grid lines</label>' +
+      '<label><input type="checkbox" id="pcaZero" checked> Show zero lines</label>' +
+      '</div><div id="chartPCA" class="plot-box"></div>';
+    html += '<h3>Eigenvalues &amp; explained variance</h3><div class="scroll"><table><tr><th>Axis</th><th>Eigenvalue</th><th>Variance %</th><th>Cumulative %</th></tr>';
+    r.pca.eigenvalues.forEach(e => {
+      html += '<tr><td>' + esc(e.axis) + '</td><td>' + fmtNum(e.eigenvalue, 4) + '</td><td>' +
+              fmtNum(e.variance_pct, 2) + '%</td><td>' + fmtNum(e.cumulative_pct, 2) + '%</td></tr>';
+    });
+    html += '</table></div></div>';
+  }
+
+  // Tab 5: Ideal Difference
+  if (r.ideal && r.ideal.computed) {
+    const id = r.ideal;
+    html += '<div id="tab-ideal" class="tab-panel card">';
+    html += '<h2>Distance to Ideal (' + esc(id.ideal_product) + ')</h2>';
+    html += '<div class="scroll"><table><tr><th>Product</th><th>Euclidean distance</th><th>Mean |diff|</th><th>Significant attributes</th></tr>';
+    id.summary.forEach(row => {
+      html += '<tr><td>' + esc(row.product) + '</td><td>' + fmtNum(row.euclidean_distance, 3) + '</td><td>' +
+              fmtNum(row.mean_abs_diff, 3) + '</td><td>' + row.n_sig_diffs + ' / ' + row.n_attributes + '</td></tr>';
+    });
     html += '</table></div>';
+
+    html += '<h3>Attribute deviation from Ideal</h3><div class="chart-controls">' +
+      '<label>Product: <select id="idealProductSel">';
+    id.summary.forEach(row => {
+      html += '<option value="' + esc(row.product) + '">' + esc(row.product) + '</option>';
+    });
+    html += '</select></label>' +
+      '<label><input type="checkbox" id="idealGrid"> Show grid lines</label>' +
+      '<label><input type="checkbox" id="idealZero" checked> Show zero lines</label>' +
+      '</div><div id="chartIdeal" class="plot-box"></div>' +
+      '<p class="small">Positive values = cited more often than Ideal; negative = cited less often. Asterisk (*) indicates significant paired McNemar difference after ' + esc(id.correction) + ' adjustment.</p></div>';
   }
 
   document.getElementById('output').innerHTML = html;
+  setupTabs();
+
+  if (r.contingency) drawCitationChart(r.contingency);
+  if (r.ca && r.ca.computed) drawCABiplot(r.ca);
+  if (r.pca && r.pca.computed) drawPCABiplot(r.pca);
+  if (r.ideal && r.ideal.computed && r.ideal.summary.length > 0) {
+    const sel = document.getElementById('idealProductSel');
+    drawIdealChart(r.ideal, sel.value);
+    wireLineCheckboxes('chartIdeal', 'idealGrid', 'idealZero');
+    sel.addEventListener('change', () => {
+      drawIdealChart(r.ideal, sel.value);
+      const grid = document.getElementById('idealGrid').checked;
+      const zero = document.getElementById('idealZero').checked;
+      Plotly.relayout('chartIdeal', {
+        'xaxis.showgrid': grid, 'yaxis.showgrid': grid,
+        'xaxis.zeroline': zero, 'yaxis.zeroline': zero
+      });
+    });
+  }
 }
 
 function showError(msg) {
@@ -110,8 +491,24 @@ function showError(msg) {
   document.getElementById('status').innerHTML = '<div class="error">' + esc(msg) + '</div>';
 }
 
+function gatherSettings() {
+  const analyses = ['contingency', 'cochran_q', 'pairwise', 'chisq', 'ca', 'pca'];
+  if (document.getElementById('runIdeal').checked) analyses.push('ideal');
+  return {
+    schema_version: '1.0',
+    alpha: parseFloat(document.getElementById('alpha').value) || 0.05,
+    pairwise_method: document.getElementById('pairwiseMethod').value,
+    correction: document.getElementById('correction').value,
+    analyses: analyses,
+    ideal_product_name: document.getElementById('idealName').value.trim() || 'Ideal',
+    exclude_ideal_from_q: document.getElementById('excludeIdeal').checked
+  };
+}
+
 window.addEventListener('pywebviewready', () => {
   const runBtn = document.getElementById('run');
+  const openReportBtn = document.getElementById('openReport');
+  const openFolderBtn = document.getElementById('openFolder');
   const sheetRow = document.getElementById('sheetRow');
   const sheetSel = document.getElementById('sheet');
 
@@ -123,6 +520,8 @@ window.addEventListener('pywebviewready', () => {
     document.getElementById('status').textContent = '';
     document.getElementById('output').innerHTML = '';
     runBtn.disabled = true;
+    openReportBtn.classList.add('hidden');
+    openFolderBtn.classList.add('hidden');
     sheetRow.classList.add('hidden');
 
     const info = await window.pywebview.api.inspect(path);
@@ -147,14 +546,17 @@ window.addEventListener('pywebviewready', () => {
     document.getElementById('status').textContent = 'Running analysis…';
     document.getElementById('output').innerHTML = '';
     runBtn.disabled = true;
+    openReportBtn.classList.add('hidden');
+    openFolderBtn.classList.add('hidden');
     try {
-      const res = await window.pywebview.api.run(chosen, sheet);
+      const res = await window.pywebview.api.run(chosen, sheet, gatherSettings());
       if (res.ok) {
-        let msg = 'Done. Results saved in: ' + res.out_dir;
-        msg += res.reshaped
-          ? '. Your file was converted to long format and saved as: ' + res.converted
-          : '. Data saved as: ' + res.converted;
+        lastOutDir = res.out_dir;
+        lastReportXlsx = res.report_xlsx;
+        let msg = 'Done. Results and report.xlsx saved in: ' + res.out_dir;
         document.getElementById('status').textContent = msg;
+        if (lastReportXlsx) openReportBtn.classList.remove('hidden');
+        if (lastOutDir) openFolderBtn.classList.remove('hidden');
         renderResults(res.doc);
       } else {
         showError(res.message);
@@ -163,6 +565,18 @@ window.addEventListener('pywebviewready', () => {
       showError('Something went wrong: ' + e);
     }
     runBtn.disabled = false;
+  });
+
+  openReportBtn.addEventListener('click', async () => {
+    if (lastReportXlsx && window.pywebview.api.open_path) {
+      await window.pywebview.api.open_path(lastReportXlsx);
+    }
+  });
+
+  openFolderBtn.addEventListener('click', async () => {
+    if (lastOutDir && window.pywebview.api.open_path) {
+      await window.pywebview.api.open_path(lastOutDir);
+    }
   });
 });
 </script>

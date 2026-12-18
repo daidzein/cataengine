@@ -32,9 +32,12 @@ test_that("attributes nobody checked are dropped with a warning", {
   expect_false("bitter" %in% v$data$attribute)
 })
 
-test_that("settings are validated", {
+test_that("settings are validated and unknown future keys pass through", {
   expect_equal(get_code(validate_settings(list(alpha = 5))), "INVALID_ALPHA")
   expect_equal(get_code(validate_settings(list(correction = "nope"))), "INVALID_CORRECTION")
+  expect_equal(get_code(validate_settings(list(pairwise_method = "tukey"))), "INVALID_PAIRWISE_METHOD")
   expect_equal(get_code(validate_settings(list(analyses = "magic"))), "UNKNOWN_ANALYSIS")
   expect_equal(get_code(validate_settings(list(schema_version = "2.0"))), "UNSUPPORTED_SCHEMA")
+  s <- validate_settings(list(custom_future_flag = TRUE))
+  expect_true(s$custom_future_flag)
 })

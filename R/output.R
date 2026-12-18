@@ -1,6 +1,12 @@
 collect_provenance <- function(settings, input_file = NA_character_,
-                               packages = c("DescTools")) {
-  versions <- vapply(packages, function(p) as.character(utils::packageVersion(p)), character(1))
+                               packages = NULL) {
+  if (is.null(packages)) {
+    q_pkg <- if (requireNamespace("DescTools", quietly = TRUE)) "DescTools" else "coin"
+    packages <- c(q_pkg, "FactoMineR", "multcompView", "openxlsx")
+  }
+  versions <- vapply(packages, function(p) {
+    tryCatch(as.character(utils::packageVersion(p)), error = function(e) "not_installed")
+  }, character(1))
   engine_version <- tryCatch(as.character(utils::packageVersion("cataengine")),
                              error = function(e) "dev")
   settings$analyses <- I(settings$analyses)

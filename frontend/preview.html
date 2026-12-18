@@ -10,15 +10,15 @@
 </style>
 </head>
 <body>
-<div class="note">Preview with sample data. Add <b>?error=1</b> to the address to see the error box. The real app runs with <code>py frontend/app.py</code>.</div>
+<div class="note">Preview with sample data. Add <b>?error=1</b> to the address to see the error box. The real app runs with <code>python frontend/app.py</code>.</div>
 <iframe id="f" src="ui.html"></iframe>
 
 <script>
 const SAMPLE = {
   provenance: { settings: { alpha: 0.05 } },
-  validation: { n_panelists: 30, n_products: 3, n_attributes: 3 },
+  validation: { n_panelists: 30, n_products: 4, n_attributes: 3 },
   warnings: [
-    { code: "LOW_EXPECTED_COUNTS", message: "1 of 9 cells have an expected count below 5; the chi-square approximation may be unreliable." }
+    { code: "LOW_EXPECTED_COUNTS", message: "1 of 12 cells have an expected count below 5; the chi-square approximation may be unreliable." }
   ],
   results: {
     cochran_q: [
@@ -26,11 +26,81 @@ const SAMPLE = {
       { attribute: "Salty", q: 3.0, df: 2, p_value: 0.558, note: null },
       { attribute: "Smoky", q: 38.741, df: 2, p_value: 7.88e-8, note: null }
     ],
-    chisq: { computed: true, statistic: 12.345, df: 4, p_value: 0.0149 },
+    pairwise: {
+      computed: true,
+      method: "sheskin",
+      correction: "bonferroni",
+      alpha: 0.05,
+      method_citation: "Sheskin critical difference procedure (Sheskin, 2004) with bonferroni adjustment; letter groupings via multcompView::multcompLetters.",
+      products: ["Product A", "Product B", "Product C"],
+      table: [
+        { attribute: "Sweet", proportions: [0.567, 0.667, 0.300], letters: ["ab", "b", "a"], critical_difference: 0.305 },
+        { attribute: "Salty", proportions: [0.967, 1.000, 0.967], letters: ["a", "a", "a"], critical_difference: 0.140 },
+        { attribute: "Smoky", proportions: [0.500, 0.367, 0.067], letters: ["b", "ab", "a"], critical_difference: 0.308 }
+      ]
+    },
+    chisq: { computed: true, statistic: 12.345, df: 6, p_value: 0.0547, note: "Treats citation counts as independent observations." },
     contingency: {
       rows: ["Sweet", "Salty", "Smoky"],
-      cols: ["Product A", "Product B", "Product C"],
-      values: [[17, 20, 9], [29, 30, 29], [15, 11, 2]]
+      cols: ["Product A", "Product B", "Product C", "Ideal"],
+      values: [[17, 20, 9, 25], [29, 30, 29, 29], [15, 11, 2, 28]]
+    },
+    ca: {
+      computed: true,
+      eigenvalues: [
+        { axis: "F1", eigenvalue: 0.037456, variance_pct: 75.37, cumulative_pct: 75.37 },
+        { axis: "F2", eigenvalue: 0.007620, variance_pct: 15.33, cumulative_pct: 90.71 }
+      ],
+      products: [
+        { name: "Product A", F1: 0.05, F2: 0.12 },
+        { name: "Product B", F1: -0.02, F2: -0.14 },
+        { name: "Product C", F1: -0.45, F2: 0.04 },
+        { name: "Ideal", F1: 0.28, F2: 0.02 }
+      ],
+      attributes: [
+        { name: "Sweet", F1: 0.18, F2: -0.10 },
+        { name: "Salty", F1: -0.22, F2: -0.05 },
+        { name: "Smoky", F1: 0.42, F2: 0.16 }
+      ]
+    },
+    pca: {
+      computed: true,
+      eigenvalues: [
+        { axis: "PC1", eigenvalue: 2.1, variance_pct: 70.0, cumulative_pct: 70.0 },
+        { axis: "PC2", eigenvalue: 0.9, variance_pct: 30.0, cumulative_pct: 100.0 }
+      ],
+      products: [
+        { name: "Product A", PC1: 0.4, PC2: 0.6 },
+        { name: "Product B", PC1: 0.2, PC2: -0.8 },
+        { name: "Product C", PC1: -1.8, PC2: 0.1 },
+        { name: "Ideal", PC1: 1.2, PC2: 0.1 }
+      ],
+      attributes: [
+        { name: "Sweet", PC1: 0.92, PC2: -0.35 },
+        { name: "Salty", PC1: -0.45, PC2: -0.85 },
+        { name: "Smoky", PC1: 0.96, PC2: 0.22 }
+      ]
+    },
+    ideal: {
+      computed: true,
+      ideal_product: "Ideal",
+      correction: "bonferroni",
+      summary: [
+        { product: "Product A", euclidean_distance: 0.506, mean_abs_diff: 0.233, n_sig_diffs: 1, n_attributes: 3 },
+        { product: "Product B", euclidean_distance: 0.592, mean_abs_diff: 0.256, n_sig_diffs: 1, n_attributes: 3 },
+        { product: "Product C", euclidean_distance: 1.018, mean_abs_diff: 0.467, n_sig_diffs: 2, n_attributes: 3 }
+      ],
+      differences: [
+        { product: "Product A", attribute: "Sweet", diff: -0.267, significant: false },
+        { product: "Product A", attribute: "Salty", diff: 0.000, significant: false },
+        { product: "Product A", attribute: "Smoky", diff: -0.433, significant: true },
+        { product: "Product B", attribute: "Sweet", diff: -0.167, significant: false },
+        { product: "Product B", attribute: "Salty", diff: 0.033, significant: false },
+        { product: "Product B", attribute: "Smoky", diff: -0.567, significant: true },
+        { product: "Product C", attribute: "Sweet", diff: -0.533, significant: true },
+        { product: "Product C", attribute: "Salty", diff: 0.000, significant: false },
+        { product: "Product C", attribute: "Smoky", diff: -0.867, significant: true }
+      ]
     }
   }
 };
@@ -44,13 +114,14 @@ frame.addEventListener("load", () => {
     api: {
       choose_file: async () => "C:/demo/data.xlsx",
       inspect: async () => ({ ok: true, kind: "xlsx", sheets: ["Sheet1 (2)", "CATA1"], default_sheet: "Sheet1 (2)" }),
-      run: async (path, sheet) => {
-        await new Promise(r => setTimeout(r, 600));
+      run: async () => {
+        await new Promise(r => setTimeout(r, 300));
         if (wantError) {
-          return { ok: false, message: "Column 'checked' must contain only 0 or 1. Found invalid value: '2'." };
+          return { ok: false, message: "The 'checked' column must contain only 0 or 1. Found 1 other value(s), for example: 2." };
         }
-        return { ok: true, doc: SAMPLE, out_dir: "C:/demo/out", converted: "C:/demo/out/data_long.csv", reshaped: true };
-      }
+        return { ok: true, doc: SAMPLE, out_dir: "C:/demo/out", report_xlsx: "C:/demo/out/report.xlsx", converted: "C:/demo/out/data_long.csv", reshaped: true };
+      },
+      open_path: async () => ({ ok: true })
     }
   };
   w.dispatchEvent(new Event("pywebviewready"));

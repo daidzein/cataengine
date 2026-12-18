@@ -95,7 +95,7 @@ def inspect_file(path):
         try:
             sheets, default = [], None
             for ws in wb.worksheets:
-                if ws.sheet_state != "visible":
+                if getattr(ws, "sheet_state", "visible") != "visible":
                     continue
                 sheets.append(ws.title)
                 if default is None:

@@ -2,7 +2,8 @@
   "schema_version": "1.0",
   "alpha": 0.05,
   "correction": "bonferroni",
-  "analyses": ["contingency", "cochran_q", "chisq"],
+  "pairwise_method": "sheskin",
+  "analyses": ["contingency", "cochran_q", "pairwise", "chisq", "ca", "pca", "ideal"],
   "ideal_product_name": "Ideal",
   "exclude_ideal_from_q": true
 }
